@@ -3,166 +3,271 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Prediksi BOR & Kapasitas Bed — RSUD Margono Soekarjo</title>
+  <title>Dashboard DWBI 2026 — RSUD Margono Soekarjo (Bed &amp; Darah)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
-    :root { --brand: #14626B; --brand-light: #e6f2f3; --accent: #D97706; }
+    :root { --brand: #14626B; --brand-dark: #0e474e; --accent: #D97706; }
     body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; }
-    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    .nav-btn { width: 100%; text-align: left; padding: 0.65rem 0.85rem; border-radius: 0.5rem; font-size: 0.875rem; font-weight: 500; transition: all 0.15s ease; }
+    .nav-btn:hover { background: #f1f5f9; }
+    .nav-btn.active { background: #14626B; color: #ffffff; }
   </style>
 </head>
-<body class="min-h-screen">
-  <header class="bg-[#14626B] text-white">
-    <div class="max-w-7xl mx-auto px-6 py-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <p class="text-xs uppercase tracking-widest text-teal-100 font-semibold">Tugas Besar DWBI 2026 • RSUD Margono Soekarjo</p>
-        <h1 class="text-2xl md:text-3xl font-bold mt-1">Dashboard Prediksi BOR &amp; Kapasitas Tempat Tidur 2027</h1>
-        <p class="text-sm text-teal-50 mt-1">Granularitas pelatihan per ruang × bulan (720 baris), diagregasi berbobot <code>total_bed</code> ke level RS (K2/K3) &amp; kelas (K1).</p>
-      </div>
-      <div class="bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-sm">
-        <div class="text-teal-100 text-xs">Target KPI BOR RS</div>
-        <div class="font-bold text-lg">60% – 85%</div>
-        <div id="status-badge" class="text-xs text-teal-100 mt-0.5">Memuat data CSV...</div>
+<body class="min-h-screen flex flex-col md:flex-row">
+  <!-- Sidebar ala Streamlit -->
+  <aside class="w-full md:w-72 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex-shrink-0 flex flex-col">
+    <div class="p-5 border-b border-slate-200">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#14626B] text-white flex items-center justify-center font-bold text-sm">RS</div>
+        <div>
+          <h1 class="font-bold text-sm text-slate-900 leading-tight">DWBI 2026 Dashboard</h1>
+          <p class="text-[11px] text-slate-500">RSUD Margono Soekarjo</p>
+        </div>
       </div>
     </div>
-  </header>
 
-  <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
-    <!-- Filter Bar -->
-    <section class="card p-4 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex flex-wrap items-center gap-4">
-        <label class="text-sm font-medium text-slate-700 flex items-center gap-2">
-          Model K3 (2027):
-          <select id="modelSelect" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14626B]"></select>
-        </label>
-        <label class="text-sm font-medium text-slate-700 flex items-center gap-2">
-          Kelas Bed (K1):
-          <select id="kelasSelect" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14626B]"></select>
-        </label>
-      </div>
-      <p id="errorBanner" class="hidden text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5"></p>
-    </section>
+    <nav class="p-4 space-y-1">
+      <p class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Navigasi</p>
+      <button data-page="overview" class="nav-btn active" onclick="switchPage('overview')">📊 Ringkasan Eksekutif (K1–K6)</button>
+      <button data-page="bed" class="nav-btn" onclick="switchPage('bed')">🛏️ Detail Tempat Tidur (Bed)</button>
+      <button data-page="darah" class="nav-btn" onclick="switchPage('darah')">🩸 Detail Pelayanan Darah</button>
+    </nav>
 
-    <!-- KPI Cards -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="card p-5">
-        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Model Terbaik (Val RMSE)</div>
-        <div id="kpiModel" class="text-xl font-bold text-[#14626B] mt-1">-</div>
-        <div id="kpiModelSub" class="text-xs text-slate-500 mt-1">-</div>
+    <div class="p-4 border-t border-slate-200 space-y-3 mt-auto">
+      <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Filter Global (Bed)</p>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Model K3 (Prediksi 2027)</label>
+        <select id="modelSelect" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14626B]"></select>
       </div>
-      <div class="card p-5">
-        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">K2: Rata-rata BOR Aktual</div>
-        <div id="kpiK2" class="text-2xl font-bold text-slate-900 mt-1">-</div>
-        <div id="kpiK2Sub" class="text-xs text-slate-500 mt-1">2022–2026</div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Kelas Bed (K1)</label>
+        <select id="kelasSelect" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14626B]"></select>
       </div>
-      <div class="card p-5">
-        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">K3: Prediksi BOR RS 2027</div>
-        <div id="kpiK3" class="text-2xl font-bold text-amber-600 mt-1">-</div>
-        <div id="kpiK3Sub" class="text-xs text-slate-500 mt-1">-</div>
-      </div>
-      <div class="card p-5">
-        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status Target KPI (60–85%)</div>
-        <div id="kpiStatus" class="text-xl font-bold mt-1">-</div>
-        <div id="kpiStatusSub" class="text-xs text-slate-500 mt-1">Rentang bulanan prediksi 2027</div>
-      </div>
-    </section>
+      <div id="dataStatus" class="text-[11px] px-2.5 py-1.5 rounded-md bg-slate-100 text-slate-600">Memuat data CSV...</div>
+    </div>
+  </aside>
 
-    <!-- Charts Row -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="card p-5 lg:col-span-2">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 class="font-bold text-slate-900">K2 &amp; K3: BOR RS Aktual (2022–2026) vs Prediksi 2027</h2>
-            <p class="text-xs text-slate-500">Pita ketidakpastian menampilkan batas bawah &amp; atas (±1,96 × RS_Val_RMSE). Area hijau = zona KPI 60–85%.</p>
+  <!-- Main Content -->
+  <main class="flex-1 min-w-0 p-5 md:p-8 space-y-6">
+    <p id="errorBanner" class="hidden text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-4 py-2.5"></p>
+
+    <!-- PAGE 1: OVERVIEW (K1 - K6) -->
+    <section id="page-overview" class="space-y-6">
+      <header>
+        <h2 class="text-2xl font-bold text-slate-900">Ringkasan Eksekutif — KPI K1 s.d. K6</h2>
+        <p class="text-sm text-slate-500 mt-1">Pemantauan terpadu kapasitas tempat tidur (Bed) dan pelayanan darah RSUD Margono Soekarjo.</p>
+      </header>
+
+      <!-- K1 - K6 Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- K1 -->
+        <div class="card p-5 border-l-4 border-l-[#14626B]">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-[#14626B]">K1 • Bed Kosong per Kelas</span>
+            <span id="badgeK1" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-[#14626B]">Prediksi 2027</span>
+          </div>
+          <div id="valK1" class="text-2xl font-bold text-slate-900 mt-2">-</div>
+          <div id="subK1" class="text-xs text-slate-500 mt-1">Rata-rata bed kosong bulanan</div>
+        </div>
+
+        <!-- K2 -->
+        <div class="card p-5 border-l-4 border-l-slate-700">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-slate-700">K2 • BOR RS Aktual</span>
+            <span id="badgeK2" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">2022–2026</span>
+          </div>
+          <div id="valK2" class="text-2xl font-bold text-slate-900 mt-2">-</div>
+          <div id="subK2" class="text-xs text-slate-500 mt-1">Target ideal: 60% – 85%</div>
+        </div>
+
+        <!-- K3 -->
+        <div class="card p-5 border-l-4 border-l-amber-500">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-amber-700">K3 • Prediksi BOR RS 2027</span>
+            <span id="badgeK3" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">-</span>
+          </div>
+          <div id="valK3" class="text-2xl font-bold text-amber-600 mt-2">-</div>
+          <div id="subK3" class="text-xs text-slate-500 mt-1">-</div>
+        </div>
+
+        <!-- K4 -->
+        <div class="card p-5 border-l-4 border-l-rose-500">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-rose-700">K4 • Pelayanan Darah</span>
+            <span id="badgeK4" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Darah</span>
+          </div>
+          <div id="valK4" class="text-2xl font-bold text-slate-900 mt-2">Hubungkan CSV</div>
+          <div id="subK4" class="text-xs text-slate-500 mt-1">Total donor / stok darah (sesuaikan kolom CSV)</div>
+        </div>
+
+        <!-- K5 -->
+        <div class="card p-5 border-l-4 border-l-rose-500">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-rose-700">K5 • Distribusi Golongan Darah</span>
+            <span id="badgeK5" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Darah</span>
+          </div>
+          <div id="valK5" class="text-2xl font-bold text-slate-900 mt-2">Hubungkan CSV</div>
+          <div id="subK5" class="text-xs text-slate-500 mt-1">Rasio pemenuhan / golongan dominan</div>
+        </div>
+
+        <!-- K6 -->
+        <div class="card p-5 border-l-4 border-l-rose-500">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wide text-rose-700">K6 • Prediksi Kebutuhan Darah</span>
+            <span id="badgeK6" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Darah</span>
+          </div>
+          <div id="valK6" class="text-2xl font-bold text-slate-900 mt-2">Hubungkan CSV</div>
+          <div id="subK6" class="text-xs text-slate-500 mt-1">Proyeksi kantong darah 2027</div>
+        </div>
+      </div>
+
+      <!-- Quick Visuals -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <h3 class="font-bold text-slate-900 text-sm mb-1">Tren K2 &amp; K3: BOR RS Aktual vs Prediksi 2027</h3>
+          <p class="text-xs text-slate-500 mb-3">Dengan pita ketidakpastian ±1,96 × RS_Val_RMSE dan batas target 60–85%.</p>
+          <div class="h-72"><canvas id="overviewBorChart"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <h3 class="font-bold text-slate-900 text-sm mb-1">Ringkasan Evaluasi Model Terbaik (Bed)</h3>
+          <p class="text-xs text-slate-500 mb-3">Performa validasi &amp; uji 2026 dari <code>dashboard_evaluasi_bed_perruang.csv</code>.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 uppercase">
+                  <th class="px-2.5 py-2">Model</th>
+                  <th class="px-2.5 py-2 text-right">Val RMSE</th>
+                  <th class="px-2.5 py-2 text-right">Test RMSE</th>
+                  <th class="px-2.5 py-2 text-right">RS MAPE %</th>
+                </tr>
+              </thead>
+              <tbody id="overviewEvalBody" class="divide-y divide-slate-200"></tbody>
+            </table>
           </div>
         </div>
-        <div class="h-80"><canvas id="borChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: DETAIL BED -->
+    <section id="page-bed" class="hidden space-y-6">
+      <header>
+        <h2 class="text-2xl font-bold text-slate-900">Detail Tempat Tidur (Bed)</h2>
+        <p class="text-sm text-slate-500 mt-1">Analisis K1, K2, K3 serta evaluasi lengkap model regresi per ruang × bulan (720 baris).</p>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2">
+          <h3 class="font-bold text-slate-900 text-sm mb-1">K2 &amp; K3: BOR RS Aktual (2022–2026) vs Prediksi 2027</h3>
+          <p class="text-xs text-slate-500 mb-3">Model aktif mengikuti filter di sidebar kiri.</p>
+          <div class="h-80"><canvas id="detailBorChart"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <h3 class="font-bold text-slate-900 text-sm mb-1">K1: Prediksi Bed Kosong 2027</h3>
+          <p class="text-xs text-slate-500 mb-3">Difilter berdasarkan Kelas Bed di sidebar kiri.</p>
+          <div class="h-80"><canvas id="detailK1Chart"></canvas></div>
+        </div>
       </div>
 
       <div class="card p-5">
-        <div class="mb-3">
-          <h2 class="font-bold text-slate-900">K1: Prediksi Bed Kosong 2027 per Kelas</h2>
-          <p class="text-xs text-slate-500">Jumlah rata-rata/bulanan bed kosong hasil turunan prediksi BOR &amp; tren kapasitas.</p>
+        <h3 class="font-bold text-slate-900 text-sm mb-1">Tabel Evaluasi Lengkap (Level Ruang &amp; Level RS)</h3>
+        <p class="text-xs text-slate-500 mb-3">Sumber: <code>dashboard_evaluasi_bed_perruang.csv</code>.</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
+                <th class="px-3 py-2.5">Model</th>
+                <th class="px-3 py-2.5">Fitur</th>
+                <th class="px-3 py-2.5">Target Latih</th>
+                <th class="px-3 py-2.5 text-right">Train RMSE</th>
+                <th class="px-3 py-2.5 text-right">Val RMSE</th>
+                <th class="px-3 py-2.5 text-right">Test RMSE</th>
+                <th class="px-3 py-2.5 text-right">Test R²</th>
+                <th class="px-3 py-2.5 text-right">RS Val RMSE</th>
+                <th class="px-3 py-2.5 text-right">RS MAPE (%)</th>
+                <th class="px-3 py-2.5 text-right">RS R²</th>
+              </tr>
+            </thead>
+            <tbody id="evalTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
         </div>
-        <div class="h-80"><canvas id="k1Chart"></canvas></div>
+      </div>
+
+      <div class="card p-5 bg-slate-50/70">
+        <h3 class="font-bold text-slate-900 text-sm mb-2">Catatan Metodologi &amp; Asumsi (Bed)</h3>
+        <ul class="text-xs text-slate-600 space-y-1 list-disc pl-5">
+          <li>Pelatihan dilakukan pada <strong>720 baris</strong> (12 ruang × 60 bulan); validasi *expanding window* (2024 &amp; 2025), test 2026 satu kali (144 baris).</li>
+          <li>Agregasi K2/K3 ke level RS memakai bobot <code>total_bed</code> agar perbedaan kapasitas antar ruang (33–105 bed) proporsional.</li>
+          <li>Proyeksi <code>total_bed</code> 2027 memakai tren linear 2022–2026; penghalusan <code>rolling(3, center=True)</code> hanya diterapkan pada data latih.</li>
+        </ul>
       </div>
     </section>
 
-    <!-- Evaluation Table -->
-    <section class="card p-5">
-      <div class="mb-3">
-        <h2 class="font-bold text-slate-900">Evaluasi Model (Level Ruang &amp; Level RS Gabungan)</h2>
-        <p class="text-xs text-slate-500">Sumber: <code>dashboard_evaluasi_bed_perruang.csv</code> — diurutkan berdasarkan <code>Val_RMSE</code> terendah.</p>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left border-collapse">
-          <thead>
-            <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
-              <th class="px-3 py-2.5 rounded-tl-lg">Model</th>
-              <th class="px-3 py-2.5">Fitur</th>
-              <th class="px-3 py-2.5">Target Latih</th>
-              <th class="px-3 py-2.5 text-right">Train RMSE</th>
-              <th class="px-3 py-2.5 text-right">Val RMSE</th>
-              <th class="px-3 py-2.5 text-right">Test RMSE</th>
-              <th class="px-3 py-2.5 text-right">Test R²</th>
-              <th class="px-3 py-2.5 text-right">RS Val RMSE</th>
-              <th class="px-3 py-2.5 text-right">RS MAPE (%)</th>
-              <th class="px-3 py-2.5 text-right rounded-tr-lg">RS R²</th>
-            </tr>
-          </thead>
-          <tbody id="evalTableBody" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
-    </section>
+    <!-- PAGE 3: DETAIL DARAH -->
+    <section id="page-darah" class="hidden space-y-6">
+      <header>
+        <h2 class="text-2xl font-bold text-slate-900">Detail Pelayanan Darah (K4–K6)</h2>
+        <p class="text-sm text-slate-500 mt-1">Halaman khusus untuk indikator donor, stok, dan prediksi kebutuhan darah.</p>
+      </header>
 
-    <!-- Methodology Notes -->
-    <section class="card p-5 bg-slate-50/70">
-      <h2 class="font-bold text-slate-900 text-sm mb-2">Catatan Metodologi &amp; Asumsi</h2>
-      <ul class="text-xs text-slate-600 space-y-1 list-disc pl-5">
-        <li>Pelatihan dilakukan pada granularitas <strong>per ruang × bulan (720 baris)</strong>; data latih final 2022–2025 (576 baris), test 2026 (144 baris), lalu dilatih ulang di seluruh 720 baris untuk prediksi 2027.</li>
-        <li>Nilai K3 (BOR RS) diagregasi secara berbobot <code>total_bed</code> agar ruang berkapasitas besar (hingga 105 bed) dan kecil (33 bed) terwakili proporsional.</li>
-        <li>Proyeksi kapasitas <code>total_bed</code> tahun 2027 menggunakan asumsi tren linear 2022–2026 per ruang dan rata-rata <code>bed_perbaikan</code>.</li>
-        <li>Opsi penghalusan <code>rolling(3, center=True)</code> pada <code>target_latih</code> hanya diterapkan pada data latih (tidak menyentuh data validasi/test).</li>
-      </ul>
+      <div class="card p-6 border border-dashed border-slate-300 bg-white">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h3 class="font-bold text-slate-900">Siap Dihubungkan ke CSV Darah</h3>
+            <p class="text-sm text-slate-600 mt-1">Unggah file CSV hasil data mining/ETL darah (misalnya <code>dashboard_prediksi_darah.csv</code>) ke folder yang sama dengan <code>index.html</code>, lalu sesuaikan pemetaan kolom KPI <strong>K4, K5, dan K6</strong>.</p>
+          </div>
+          <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 whitespace-nowrap">Menunggu CSV Darah</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card p-5">
+          <div class="text-xs font-bold uppercase text-rose-700">K4</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">Volume Donor / Stok</div>
+          <p class="text-xs text-slate-500 mt-1">Menampilkan total kantong darah per periode/jenis donor setelah CSV darah terhubung.</p>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-bold uppercase text-rose-700">K5</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">Distribusi Golongan Darah</div>
+          <p class="text-xs text-slate-500 mt-1">Menampilkan perbandingan antar golongan darah (A, B, AB, O) dan rasio kecukupan.</p>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-bold uppercase text-rose-700">K6</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">Prediksi Kebutuhan 2027</div>
+          <p class="text-xs text-slate-500 mt-1">Menampilkan proyeksi kantong darah dan tabel evaluasi model prediksi darah.</p>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer class="text-center text-xs text-slate-400 py-6">
-    Dashboard Prediksi Tempat Tidur — Tugas Besar DWBI 2026 • Data dimuat langsung dari CSV hasil Data Mining
-  </footer>
-
   <script>
     const MONTH_NAMES = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agt','Sep','Okt','Nov','Des'];
-    let dashData = [];
-    let evalData = [];
-    let borChart = null;
-    let k1Chart = null;
+    let dashData = [], evalData = [];
+    let overviewBorChart = null, detailBorChart = null, detailK1Chart = null;
 
     function fmt(val, dec = 2) {
       const n = Number(val);
       return Number.isFinite(n) ? n.toFixed(dec) : '-';
     }
 
+    function switchPage(page) {
+      ['overview', 'bed', 'darah'].forEach(p => {
+        document.getElementById(`page-${p}`).classList.toggle('hidden', p !== page);
+        const btn = document.querySelector(`.nav-btn[data-page="${p}"]`);
+        if (btn) btn.classList.toggle('active', p === page);
+      });
+    }
+
     function loadCSV(path) {
       return new Promise((resolve, reject) => {
         Papa.parse(path, {
-          download: true,
-          header: true,
-          dynamicTyping: true,
-          skipEmptyLines: true,
+          download: true, header: true, dynamicTyping: true, skipEmptyLines: true,
           complete: res => resolve(res.data),
           error: err => reject(err)
         });
       });
-    }
-
-    function showError(msg) {
-      const el = document.getElementById('errorBanner');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      document.getElementById('status-badge').textContent = 'Gagal memuat CSV';
     }
 
     function populateFilters() {
@@ -180,117 +285,109 @@
       kSel.addEventListener('change', renderAll);
     }
 
-    function renderKPIs(selectedModel) {
-      const bestRow = evalData.find(r => String(r.terbaik).toLowerCase() === 'true') || evalData.find(r => r.Model !== 'Seasonal Naive');
-      if (bestRow) {
-        document.getElementById('kpiModel').textContent = bestRow.Model;
-        document.getElementById('kpiModelSub').textContent = `Val RMSE: ${fmt(bestRow.Val_RMSE, 3)} | RS MAPE: ${fmt(bestRow['RS_Test_MAPE_%'], 2)}%`;
+    function renderKPIs(selectedModel, selectedKelas) {
+      // K1
+      const k1Rows = dashData.filter(d => d.kpi === 'K1' && d.tipe === 'prediksi' && (selectedKelas === 'ALL' || d.level === selectedKelas));
+      if (k1Rows.length) {
+        const byMonth = {};
+        k1Rows.forEach(r => { byMonth[r.bulan] = (byMonth[r.bulan] || 0) + (Number(r.nilai) || 0); });
+        const vals = Object.values(byMonth);
+        const avgK1 = vals.reduce((a, b) => a + b, 0) / vals.length;
+        document.getElementById('valK1').textContent = `${fmt(avgK1, 0)} bed`;
+        document.getElementById('subK1').textContent = selectedKelas === 'ALL' ? 'Rata-rata bulanan (semua kelas)' : `Rata-rata bulanan — ${selectedKelas}`;
       }
 
+      // K2
       const k2 = dashData.filter(d => d.kpi === 'K2').map(d => Number(d.nilai)).filter(Number.isFinite);
       if (k2.length) {
         const avg = k2.reduce((a, b) => a + b, 0) / k2.length;
-        document.getElementById('kpiK2').textContent = `${fmt(avg)}%`;
-        document.getElementById('kpiK2Sub').textContent = `Min ${fmt(Math.min(...k2))}% – Max ${fmt(Math.max(...k2))}%`;
+        document.getElementById('valK2').textContent = `${fmt(avg)}%`;
+        document.getElementById('subK2').textContent = `Min ${fmt(Math.min(...k2))}% – Max ${fmt(Math.max(...k2))}%`;
       }
 
+      // K3
       const k3 = dashData.filter(d => d.kpi === 'K3' && d.model === selectedModel).map(d => Number(d.nilai)).filter(Number.isFinite);
       if (k3.length) {
         const avg = k3.reduce((a, b) => a + b, 0) / k3.length;
         const mn = Math.min(...k3), mx = Math.max(...k3);
         const ok = k3.every(v => v >= 60 && v <= 85);
-        document.getElementById('kpiK3').textContent = `${fmt(avg)}%`;
-        document.getElementById('kpiK3Sub').textContent = `Rentang: ${fmt(mn)}% – ${fmt(mx)}% (${selectedModel})`;
-        const st = document.getElementById('kpiStatus');
-        st.textContent = ok ? 'Tercapai' : 'Di Luar Rentang';
-        st.className = `text-xl font-bold mt-1 ${ok ? 'text-emerald-600' : 'text-rose-600'}`;
-        document.getElementById('kpiStatusSub').textContent = ok ? 'Seluruh bulan berada di 60–85%' : 'Ada bulan di luar target 60–85%';
+        document.getElementById('valK3').textContent = `${fmt(avg)}%`;
+        document.getElementById('subK3').textContent = `Rentang: ${fmt(mn)}% – ${fmt(mx)}% (${selectedModel})`;
+        const b3 = document.getElementById('badgeK3');
+        b3.textContent = ok ? 'Tercapai' : 'Di Luar Target';
+        b3.className = `text-[10px] font-semibold px-2 py-0.5 rounded-full ${ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`;
       }
-      document.getElementById('status-badge').textContent = 'Data CSV aktif & tervalidasi';
+
+      document.getElementById('dataStatus').textContent = '✓ CSV Bed aktif';
+      document.getElementById('dataStatus').className = 'text-[11px] px-2.5 py-1.5 rounded-md bg-emerald-50 text-emerald-700 font-medium';
     }
 
-    function renderBORChart(selectedModel) {
+    function buildBorConfig(selectedModel) {
       const k2Rows = dashData.filter(d => d.kpi === 'K2').sort((a, b) => (a.tahun - b.tahun) || (a.bulan - b.bulan));
       const k3Rows = dashData.filter(d => d.kpi === 'K3' && d.model === selectedModel).sort((a, b) => a.bulan - b.bulan);
-
-      const labels = [
-        ...k2Rows.map(r => `${MONTH_NAMES[r.bulan - 1]} ${String(r.tahun).slice(-2)}`),
-        ...k3Rows.map(r => `${MONTH_NAMES[r.bulan - 1]} 27`)
-      ];
-
-      const nK2 = k2Rows.length;
+      const labels = [...k2Rows.map(r => `${MONTH_NAMES[r.bulan - 1]} ${String(r.tahun).slice(-2)}`), ...k3Rows.map(r => `${MONTH_NAMES[r.bulan - 1]} 27`)];
       const aktual = [...k2Rows.map(r => Number(r.nilai)), ...k3Rows.map(() => null)];
       const pred = [...k2Rows.map(() => null), ...k3Rows.map(r => Number(r.nilai))];
       const lower = [...k2Rows.map(() => null), ...k3Rows.map(r => Number(r.batas_bawah))];
       const upper = [...k2Rows.map(() => null), ...k3Rows.map(r => Number(r.batas_atas))];
+      if (k2Rows.length && k3Rows.length) pred[k2Rows.length - 1] = aktual[k2Rows.length - 1];
 
-      if (nK2 > 0 && k3Rows.length > 0) {
-        pred[nK2 - 1] = aktual[nK2 - 1];
-      }
-
-      const ctx = document.getElementById('borChart').getContext('2d');
-      if (borChart) borChart.destroy();
-      borChart = new Chart(ctx, {
+      return {
         type: 'line',
         data: {
           labels,
           datasets: [
-            { label: 'Batas Atas (95%)', data: upper, borderColor: 'transparent', backgroundColor: 'rgba(217, 119, 6, 0.16)', pointRadius: 0, fill: '+1', tension: 0.25 },
+            { label: 'Batas Atas (95%)', data: upper, borderColor: 'transparent', backgroundColor: 'rgba(217,119,6,0.16)', pointRadius: 0, fill: '+1', tension: 0.25 },
             { label: 'Batas Bawah (95%)', data: lower, borderColor: 'transparent', pointRadius: 0, fill: false, tension: 0.25 },
-            { label: 'K2: Aktual 2022–2026', data: aktual, borderColor: '#0f172a', backgroundColor: '#0f172a', borderWidth: 2, pointRadius: 1.5, tension: 0.2 },
-            { label: `K3: Prediksi 2027 (${selectedModel})`, data: pred, borderColor: '#D97706', backgroundColor: '#D97706', borderWidth: 2.5, borderDash: [5, 3], pointRadius: 3, tension: 0.25 },
-            { label: 'Target Atas (85%)', data: labels.map(() => 85), borderColor: 'rgba(16, 185, 129, 0.5)', borderDash: [4, 4], borderWidth: 1, pointRadius: 0, fill: false },
-            { label: 'Target Bawah (60%)', data: labels.map(() => 60), borderColor: 'rgba(16, 185, 129, 0.5)', borderDash: [4, 4], borderWidth: 1, pointRadius: 0, fill: false }
+            { label: 'K2: Aktual 2022–2026', data: aktual, borderColor: '#0f172a', borderWidth: 2, pointRadius: 1.5, tension: 0.2 },
+            { label: `K3: Prediksi 2027 (${selectedModel})`, data: pred, borderColor: '#D97706', borderWidth: 2.5, borderDash: [5,3], pointRadius: 2.5, tension: 0.25 },
+            { label: 'Target Atas (85%)', data: labels.map(() => 85), borderColor: 'rgba(16,185,129,0.5)', borderDash: [4,4], borderWidth: 1, pointRadius: 0, fill: false },
+            { label: 'Target Bawah (60%)', data: labels.map(() => 60), borderColor: 'rgba(16,185,129,0.5)', borderDash: [4,4], borderWidth: 1, pointRadius: 0, fill: false }
           ]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
+          responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
-          scales: {
-            y: { min: 45, max: 95, title: { display: true, text: 'BOR (%)' } },
-            x: { ticks: { maxTicksLimit: 12, font: { size: 10 } } }
-          }
+          scales: { y: { min: 45, max: 95, title: { display: true, text: 'BOR (%)' } }, x: { ticks: { maxTicksLimit: 12, font: { size: 10 } } } }
         }
-      });
+      };
     }
 
-    function renderK1Chart(selectedKelas) {
-      const k1Pred = dashData.filter(d => d.kpi === 'K1' && d.tipe === 'prediksi');
-      const filtered = selectedKelas === 'ALL' ? k1Pred : k1Pred.filter(d => d.level === selectedKelas);
+    function renderCharts(selectedModel, selectedKelas) {
+      if (overviewBorChart) overviewBorChart.destroy();
+      overviewBorChart = new Chart(document.getElementById('overviewBorChart').getContext('2d'), buildBorConfig(selectedModel));
 
+      if (detailBorChart) detailBorChart.destroy();
+      detailBorChart = new Chart(document.getElementById('detailBorChart').getContext('2d'), buildBorConfig(selectedModel));
+
+      const k1Pred = dashData.filter(d => d.kpi === 'K1' && d.tipe === 'prediksi' && (selectedKelas === 'ALL' || d.level === selectedKelas));
       const byMonth = Array(12).fill(0);
-      filtered.forEach(r => { byMonth[r.bulan - 1] += Number(r.nilai) || 0; });
+      k1Pred.forEach(r => { byMonth[r.bulan - 1] += Number(r.nilai) || 0; });
 
-      const ctx = document.getElementById('k1Chart').getContext('2d');
-      if (k1Chart) k1Chart.destroy();
-      k1Chart = new Chart(ctx, {
+      if (detailK1Chart) detailK1Chart.destroy();
+      detailK1Chart = new Chart(document.getElementById('detailK1Chart').getContext('2d'), {
         type: 'bar',
-        data: {
-          labels: MONTH_NAMES,
-          datasets: [{
-            label: selectedKelas === 'ALL' ? 'Total Bed Kosong (Semua Kelas)' : `Bed Kosong — ${selectedKelas}`,
-            data: byMonth,
-            backgroundColor: '#14626B',
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
-          scales: { y: { beginAtZero: true, title: { display: true, text: 'Jumlah Bed' } } }
-        }
+        data: { labels: MONTH_NAMES, datasets: [{ label: selectedKelas === 'ALL' ? 'Semua Kelas' : selectedKelas, data: byMonth, backgroundColor: '#14626B', borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
       });
     }
 
-    function renderEvalTable() {
-      const tbody = document.getElementById('evalTableBody');
-      tbody.innerHTML = evalData.map(r => {
-        const isBest = String(r.terbaik).toLowerCase() === 'true';
-        return `<tr class="${isBest ? 'bg-teal-50/70 font-semibold' : 'hover:bg-slate-50'}">
-          <td class="px-3 py-2">${r.Model} ${isBest ? '<span class="ml-1 text-[10px] bg-[#14626B] text-white px-1.5 py-0.5 rounded">Terbaik</span>' : ''}</td>
+    function renderEvalTables() {
+      document.getElementById('overviewEvalBody').innerHTML = evalData.map(r => {
+        const best = String(r.terbaik).toLowerCase() === 'true';
+        return `<tr class="${best ? 'bg-teal-50/70 font-semibold' : ''}">
+          <td class="px-2.5 py-2">${r.Model}${best ? ' ★' : ''}</td>
+          <td class="px-2.5 py-2 text-right">${fmt(r.Val_RMSE, 3)}</td>
+          <td class="px-2.5 py-2 text-right">${fmt(r.Test_RMSE, 3)}</td>
+          <td class="px-2.5 py-2 text-right">${fmt(r['RS_Test_MAPE_%'], 2)}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('evalTableBody').innerHTML = evalData.map(r => {
+        const best = String(r.terbaik).toLowerCase() === 'true';
+        return `<tr class="${best ? 'bg-teal-50/70 font-semibold' : 'hover:bg-slate-50'}">
+          <td class="px-3 py-2">${r.Model}${best ? ' <span class="ml-1 text-[10px] bg-[#14626B] text-white px-1.5 py-0.5 rounded">Terbaik</span>' : ''}</td>
           <td class="px-3 py-2">${r.Fitur || '-'}</td>
           <td class="px-3 py-2">${r.Target_latih || '-'}</td>
           <td class="px-3 py-2 text-right">${fmt(r.Train_RMSE, 3)}</td>
@@ -305,11 +402,10 @@
     }
 
     function renderAll() {
-      const selectedModel = document.getElementById('modelSelect').value;
-      const selectedKelas = document.getElementById('kelasSelect').value;
-      renderKPIs(selectedModel);
-      renderBORChart(selectedModel);
-      renderK1Chart(selectedKelas);
+      const m = document.getElementById('modelSelect').value;
+      const k = document.getElementById('kelasSelect').value;
+      renderKPIs(m, k);
+      renderCharts(m, k);
     }
 
     (async function init() {
@@ -318,14 +414,14 @@
           loadCSV('dashboard_prediksi_bed_perruang.csv'),
           loadCSV('dashboard_evaluasi_bed_perruang.csv')
         ]);
-        if (!dashData.length || !evalData.length) {
-          throw new Error('CSV kosong atau belum berada di folder yang sama dengan index.html.');
-        }
         populateFilters();
-        renderEvalTable();
+        renderEvalTables();
         renderAll();
       } catch (e) {
-        showError('Pastikan dashboard_prediksi_bed_perruang.csv dan dashboard_evaluasi_bed_perruang.csv berada satu folder dengan index.html.');
+        const err = document.getElementById('errorBanner');
+        err.textContent = 'Pastikan dashboard_prediksi_bed_perruang.csv dan dashboard_evaluasi_bed_perruang.csv berada satu folder dengan index.html.';
+        err.classList.remove('hidden');
+        document.getElementById('dataStatus').textContent = 'Gagal memuat CSV';
       }
     })();
   </script>
