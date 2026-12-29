@@ -1,0 +1,8 @@
+Model,Fitur,Target_latih,Train_RMSE,Val_RMSE,Test_RMSE,Test_MAE,Test_R2,RS_Val_RMSE,RS_Test_MAE,RS_Test_RMSE,RS_Test_MAPE_%,RS_Test_R2,Param,Gap_Test-Train,terbaik
+Ridge,sin/cos 1,dihaluskan 3 bln,4.2704,4.2769,4.683,3.765,0.2825,1.5239,1.1453,1.3864,1.6104,0.6816,{'ridge__alpha': 1},0.4126,True
+Linear Regression,sin/cos 1,dihaluskan 3 bln,4.27,4.2774,4.6839,3.7655,0.2822,1.5258,1.1455,1.3874,1.6108,0.6811,{},0.4139,False
+SVR,sin/cos 1,mentah,4.2772,4.292,4.8092,3.8869,0.2433,1.5324,1.2618,1.5713,1.7774,0.591,"{'regressor__svr__C': 0.3, 'regressor__svr__epsilon': 0.1, 'regressor__svr__kernel': 'linear'}",0.532,False
+Random Forest,sin/cos 3,dihaluskan 3 bln,4.2957,4.4703,4.7705,3.8305,0.2555,1.6471,1.0792,1.2995,1.511,0.7202,"{'max_depth': 10, 'min_samples_leaf': 5}",0.4748,False
+Regression Tree,sin/cos 2,dihaluskan 3 bln,4.375,4.4781,4.8363,3.868,0.2348,1.6806,1.0891,1.2906,1.5224,0.724,"{'max_depth': 8, 'min_samples_leaf': 5}",0.4613,False
+Extra Trees,sin/cos 2,dihaluskan 3 bln,4.3316,4.4811,4.8179,3.8818,0.2406,1.6551,1.0342,1.2773,1.4502,0.7297,"{'max_depth': 10, 'min_samples_leaf': 5}",0.4864,False
+Seasonal Naive,-,-,,5.8844,5.9301,4.6424,-0.1505,1.8986,1.0352,1.3873,1.4329,0.6811,-,,False

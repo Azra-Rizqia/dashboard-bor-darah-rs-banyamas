@@ -1,0 +1,6 @@
+Model,Test_RMSE,Test_MAE,Test_MAPE%,Test_R2
+Extra Trees,80.887,61.836,36.661,0.397
+SVR,88.094,69.561,50.307,0.284
+Random Forest,88.967,65.548,37.608,0.27
+Ridge Regression,90.277,73.929,42.408,0.248
+Linear Regression,93.073,76.766,46.568,0.201
